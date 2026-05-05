@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Void AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --void: #000000;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+      --border-hover: rgba(255,255,255,0.18);
+      --text: #e8eaf0;
+      --muted: rgba(232,234,240,0.45);
+      --accent-start: #a8edea;
+      --accent-end: #7ec8e3;
+      --btn-grad: linear-gradient(135deg, #a8edea 0%, #7ec8e3 50%, #89b4fa 100%);
+      --user-bg: rgba(168,237,234,0.07);
+      --ai-bg: rgba(255,255,255,0.03);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --danger: #ff6b6b;
+    }
+    html, body { height: 100%; background: var(--void); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; line-height: 1.65; overflow: hidden; }
+
+    /* STARFIELD */
+    #stars-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+    /* NEBULA */
+    .nebula { position: fixed; border-radius: 50%; filter: blur(120px); pointer-events: none; z-index: 0; }
+    .nebula-1 { width:600px;height:600px; background:radial-gradient(circle,rgba(100,180,255,.06),transparent 70%); top:-150px;left:-100px; animation:drift1 20s ease-in-out infinite alternate; }
+    .nebula-2 { width:500px;height:500px; background:radial-gradient(circle,rgba(168,237,234,.05),transparent 70%); bottom:-100px;right:-80px; animation:drift2 25s ease-in-out infinite alternate; }
+    @keyframes drift1{to{transform:translate(40px,30px)}} @keyframes drift2{to{transform:translate(-30px,-40px)}}
+
+    /* LAYOUT */
+    #app { position:relative; z-index:1; display:flex; flex-direction:column; height:100vh; max-width:860px; margin:0 auto; }
+
+    /* HEADER */
+    header { display:flex; align-items:center; justify-content:space-between; padding:18px 24px 14px; border-bottom:1px solid var(--border); background:rgba(0,0,0,.5); backdrop-filter:blur(16px); flex-shrink:0; }
+    .logo { display:flex; align-items:center; gap:10px; }
+    .logo-orb { width:34px;height:34px; border:2px solid rgba(168,237,234,.7); border-radius:50%; position:relative; animation:orbPulse 3s ease-in-out infinite; flex-shrink:0; }
+    .logo-orb::before { content:''; position:absolute; inset:4px; border-radius:50%; background:radial-gradient(circle,rgba(168,237,234,.25),transparent); }
+    @keyframes orbPulse{0%,100%{box-shadow:0 0 8px rgba(168,237,234,.3),0 0 20px rgba(168,237,234,.1)}50%{box-shadow:0 0 14px rgba(168,237,234,.55),0 0 35px rgba(168,237,234,.2)}}
+    .logo-text { font-family:'Syne',sans-serif; font-weight:800; font-size:1.35rem; letter-spacing:-.02em; background:linear-gradient(120deg,#fff 30%,var(--accent-start)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .header-actions { display:flex; gap:8px; align-items:center; }
+    .icon-btn { background:var(--surface); border:1px solid var(--border); color:var(--muted); border-radius:var(--radius-sm); padding:7px 13px; font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:6px; }
+    .icon-btn:hover { border-color:var(--border-hover); color:var(--text); background:rgba(255,255,255,.07); }
+    .model-select { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px 12px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer; outline:none; }
+    .model-select option { background:#0a0d14; }
+
+    /* CHAT */
+    #chat { flex:1; overflow-y:auto; padding:28px 20px 12px; display:flex; flex-direction:column; gap:6px; scroll-behavior:smooth; }
+    #chat::-webkit-scrollbar{width:4px} #chat::-webkit-scrollbar-track{background:transparent} #chat::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px}
+
+    /* WELCOME */
+    #welcome { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; text-align:center; padding:40px 20px; gap:14px; animation:fadeUp .6s ease both; }
+    #welcome h1 { font-family:'Syne',sans-serif; font-size:clamp(2rem,5vw,3rem); font-weight:800; letter-spacing:-.03em; background:linear-gradient(120deg,#fff 20%,var(--accent-start) 60%,var(--accent-end)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; line-height:1.1; }
+    #welcome p { color:var(--muted); max-width:420px; font-size:15px; }
+    .welcome-chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:8px; }
+    .chip { background:var(--surface); border:1px solid var(--border); border-radius:99px; padding:7px 15px; font-size:13px; color:var(--muted); cursor:pointer; transition:all .2s; }
+    .chip:hover { border-color:var(--accent-start); color:var(--accent-start); background:rgba(168,237,234,.06); }
+
+    /* MESSAGES */
+    .msg-wrap { display:flex; flex-direction:column; gap:2px; animation:fadeUp .3s ease both; }
+    @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .msg-label { font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); padding:0 4px; margin-bottom:3px; }
+    .msg { padding:13px 16px; border-radius:var(--radius); font-size:14.5px; line-height:1.7; white-space:pre-wrap; word-break:break-word; }
+    .msg.user { background:var(--user-bg); border:1px solid rgba(168,237,234,.12); align-self:flex-end; max-width:82%; border-bottom-right-radius:4px; }
+    .msg.ai { background:var(--ai-bg); border:1px solid var(--border); border-bottom-left-radius:4px; }
+    .msg img { max-width:100%; max-height:320px; border-radius:10px; margin-top:8px; display:block; }
+    .msg code { background:rgba(168,237,234,.08); border:1px solid rgba(168,237,234,.15); border-radius:5px; padding:1px 5px; font-family:'Courier New',monospace; font-size:13px; color:var(--accent-start); }
+    .msg pre { background:rgba(0,0,0,.5); border:1px solid var(--border); border-radius:10px; padding:14px; overflow-x:auto; margin:10px 0; font-size:13px; font-family:'Courier New',monospace; line-height:1.6; }
+    .msg pre code { background:none; border:none; padding:0; color:#c9d1d9; }
+    .msg strong { color:#fff; } .msg em { color:var(--accent-start); }
+
+    /* THINKING */
+    .thinking { display:flex; align-items:center; gap:5px; padding:14px 16px; background:var(--ai-bg); border:1px solid var(--border); border-radius:var(--radius); border-bottom-left-radius:4px; width:fit-content; }
+    .dot { width:7px;height:7px; border-radius:50%; background:var(--accent-start); animation:blink 1.4s ease-in-out infinite; }
+    .dot:nth-child(2){animation-delay:.2s} .dot:nth-child(3){animation-delay:.4s}
+    @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+
+    /* ATTACH PREVIEW */
+    #attach-preview { display:flex; flex-wrap:wrap; gap:8px; padding:0 20px 8px; flex-shrink:0; }
+    .attach-thumb { position:relative; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:var(--surface); animation:fadeUp .2s ease both; }
+    .attach-thumb img { width:72px;height:72px; object-fit:cover; display:block; }
+    .attach-thumb .file-label { padding:8px 12px; font-size:12px; color:var(--muted); max-width:140px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .attach-thumb .remove-btn { position:absolute;top:4px;right:4px; width:18px;height:18px; background:rgba(0,0,0,.75); border:none;border-radius:50%; color:#fff;font-size:11px; cursor:pointer;display:flex;align-items:center;justify-content:center; line-height:1; }
+
+    /* INPUT BAR */
+    #input-bar { padding:12px 20px 20px; flex-shrink:0; background:linear-gradient(transparent,rgba(0,0,0,.85) 30%); }
+    .input-shell { display:flex; align-items:flex-end; gap:8px; background:rgba(255,255,255,.05); border:1px solid var(--border); border-radius:18px; padding:10px 10px 10px 16px; transition:border-color .2s,box-shadow .2s; }
+    .input-shell:focus-within { border-color:rgba(168,237,234,.35); box-shadow:0 0 0 3px rgba(168,237,234,.06),0 0 20px rgba(168,237,234,.04); }
+    #user-input { flex:1; background:none; border:none; outline:none; resize:none; color:var(--text); font-family:'DM Sans',sans-serif; font-size:14.5px; line-height:1.55; max-height:200px; min-height:24px; overflow-y:auto; }
+    #user-input::placeholder{color:var(--muted)} #user-input::-webkit-scrollbar{width:0}
+    .bar-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+    .attach-btn { background:none; border:none; color:var(--muted); cursor:pointer; padding:6px; border-radius:8px; transition:color .2s,background .2s; display:flex;align-items:center; }
+    .attach-btn:hover { color:var(--accent-start); background:rgba(168,237,234,.08); }
+    #send-btn { background:var(--btn-grad); border:none; border-radius:12px; width:40px;height:40px; cursor:pointer; display:flex;align-items:center;justify-content:center; flex-shrink:0; transition:opacity .2s,transform .15s,box-shadow .2s; box-shadow:0 2px 16px rgba(168,237,234,.2); }
+    #send-btn:hover { opacity:.9; transform:scale(1.04); box-shadow:0 4px 24px rgba(168,237,234,.35); }
+    #send-btn:active { transform:scale(.97); }
+    .input-hint { text-align:center; font-size:11.5px; color:var(--muted); margin-top:9px; opacity:.55; }
+
+    /* === MODAL === */
+    .modal-backdrop { position:fixed;inset:0; background:rgba(0,0,0,.85); backdrop-filter:blur(12px); z-index:100; display:flex;align-items:center;justify-content:center; animation:fadeIn .25s ease both; }
+    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+    .modal { background:#07090f; border:1px solid rgba(255,255,255,.13); border-radius:24px; padding:38px 34px; width:min(500px,92vw); animation:slideUp .3s ease both; }
+    @keyframes slideUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+
+    .modal-emoji { font-size:2.4rem; margin-bottom:14px; display:block; }
+    .modal h2 { font-family:'Syne',sans-serif; font-size:1.6rem; font-weight:800; margin-bottom:8px; line-height:1.2; }
+    .modal-sub { color:var(--muted); font-size:13.5px; margin-bottom:20px; line-height:1.65; }
+    .modal-sub a { color:var(--accent-start); text-decoration:none; }
+    .modal-sub a:hover { text-decoration:underline; }
+
+    /* WARNING */
+    .warn-box { display:flex; gap:11px; align-items:flex-start; background:rgba(255,107,107,.07); border:1px solid rgba(255,107,107,.2); border-radius:12px; padding:13px 15px; margin-bottom:20px; }
+    .warn-icon { font-size:15px; flex-shrink:0; margin-top:1px; }
+    .warn-text { font-size:12.5px; color:rgba(255,200,200,.72); line-height:1.55; }
+    .warn-text strong { color:rgba(255,160,160,.9); }
+
+    /* SECURITY BADGES */
+    .badges { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:22px; }
+    .badge { display:flex;align-items:center;gap:5px; background:rgba(168,237,234,.05); border:1px solid rgba(168,237,234,.12); border-radius:8px; padding:5px 10px; font-size:11.5px; color:rgba(168,237,234,.65); }
+
+    /* STEP ROW */
+    .step { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+    .step-num { width:26px;height:26px; border-radius:50%; background:var(--btn-grad); color:#050810; font-family:'Syne',sans-serif; font-weight:800; font-size:12px; display:flex;align-items:center;justify-content:center; flex-shrink:0; }
+    .step-text { font-size:13px; color:var(--text); }
+    .step-text span { color:var(--muted); font-size:12px; display:block; }
+
+    .open-oai-btn { width:100%; display:flex;align-items:center;justify-content:center;gap:9px; background:rgba(168,237,234,.08); border:1px solid rgba(168,237,234,.22); border-radius:13px; padding:12px; color:var(--accent-start); font-family:'DM Sans',sans-serif; font-size:14px; cursor:pointer; transition:all .2s; margin-bottom:18px; }
+    .open-oai-btn:hover { background:rgba(168,237,234,.14); border-color:rgba(168,237,234,.38); }
+
+    .field-label { display:block; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+    .field-wrap { position:relative; margin-bottom:6px; }
+    .field-wrap input { width:100%; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:11px; padding:12px 44px 12px 14px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:14px; outline:none; transition:border-color .2s; letter-spacing:.02em; }
+    .field-wrap input:focus { border-color:rgba(168,237,234,.45); }
+    .toggle-vis { position:absolute;right:12px;top:50%;transform:translateY(-50%); background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;display:flex;align-items:center; }
+    .toggle-vis:hover{color:var(--text)}
+    .key-status { font-size:12px; min-height:20px; margin-bottom:16px; padding:0 2px; }
+    .key-status.ok { color:#6fcf97; }
+    .key-status.bad { color:var(--danger); }
+
+    .modal-actions { display:flex; gap:10px; }
+    .btn-primary { flex:1; background:var(--btn-grad); border:none; border-radius:13px; padding:13px; color:#050810; font-family:'Syne',sans-serif; font-weight:700; font-size:14px; cursor:pointer; transition:opacity .2s,transform .15s; letter-spacing:.02em; }
+    .btn-primary:hover { opacity:.9; transform:scale(1.02); }
+    .btn-secondary { background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:13px 20px; color:var(--muted); font-family:'DM Sans',sans-serif; font-size:14px; cursor:pointer; transition:all .2s; }
+    .btn-secondary:hover { border-color:var(--border-hover); color:var(--text); }
+
+    /* TOAST */
+    .toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%) translateY(10px); background:#0a0d14; border:1px solid rgba(168,237,234,.22); border-radius:11px; padding:10px 22px; font-size:13.5px; color:var(--text); z-index:200; opacity:0; transition:all .3s; white-space:nowrap; pointer-events:none; }
+
+    @media(max-width:600px){
+      header{padding:12px 14px} #chat{padding:18px 12px 8px} #input-bar{padding:8px 12px 16px} #attach-preview{padding:0 12px 8px} .msg.user{max-width:94%} .modal{padding:26px 20px} .model-select{display:none}
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="stars-canvas"></canvas>
+<div class="nebula nebula-1"></div>
+<div class="nebula nebula-2"></div>
+
+<div id="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-orb"></div>
+      <span class="logo-text">Void AI</span>
+    </div>
+    <div class="header-actions">
+      <select class="model-select" id="model-select">
+        <option value="gpt-4o" selected>GPT-4o</option>
+        <option value="gpt-4o-mini">GPT-4o Mini</option>
+        <option value="gpt-4-turbo">GPT-4 Turbo</option>
+        <option value="o1-mini">o1 Mini</option>
+      </select>
+      <button class="icon-btn" id="clear-btn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+        Clear
+      </button>
+      <button class="icon-btn" id="key-btn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        API Key
+      </button>
+    </div>
+  </header>
+
+  <!-- CHAT -->
+  <div id="chat">
+    <div id="welcome">
+      <div class="logo-orb" style="width:58px;height:58px;margin-bottom:6px"></div>
+      <h1>How can I help<br>you today?</h1>
+      <p>Powered by OpenAI · No account needed · Your key is saved once, locally.</p>
+      <div class="welcome-chips">
+        <span class="chip" onclick="setPrompt('Explain quantum entanglement simply')">Explain quantum entanglement</span>
+        <span class="chip" onclick="setPrompt('Write a short sci-fi story set in deep space')">Write a sci-fi story</span>
+        <span class="chip" onclick="setPrompt('Help me debug my JavaScript code')">Debug my code</span>
+        <span class="chip" onclick="setPrompt('What are best practices for prompt engineering?')">Prompt engineering tips</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="attach-preview"></div>
+
+  <!-- INPUT -->
+  <div id="input-bar">
+    <div class="input-shell">
+      <textarea id="user-input" rows="1" placeholder="Message Void AI…"></textarea>
+      <div class="bar-actions">
+        <button class="attach-btn" id="attach-btn" title="Attach image or file">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66L9.64 17.2a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <button id="send-btn" title="Send">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#050810" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="input-hint">Void AI · OpenAI-powered · Key stored locally only · Supports images, files, drag & drop, paste</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     API KEY MODAL
+═══════════════════════════════════════ -->
+<div class="modal-backdrop" id="key-modal" style="display:none">
+  <div class="modal">
+    <span class="modal-emoji">🛸</span>
+    <h2>Connect to the Void</h2>
+    <p class="modal-sub">
+      You'll need a free <a href="https://platform.openai.com/api-keys" target="_blank">OpenAI API key</a> to use Void AI. Your key is stored <strong style="color:var(--text)">only in this browser</strong> — it's never sent to any server other than OpenAI directly.
+    </p>
+
+    <!-- SECURITY WARNING -->
+    <div class="warn-box">
+      <span class="warn-icon">⚠️</span>
+      <div class="warn-text">
+        <strong>Void Network Security Warning</strong><br>
+        Never share your API key publicly, paste it into untrusted sites, or commit it to any code repository. Your key controls your OpenAI account and billing. Treat it like a password — only you should ever see it.
+      </div>
+    </div>
+
+    <!-- BADGES -->
+    <div class="badges">
+      <span class="badge">🔒 Stored in localStorage only</span>
+      <span class="badge">🚫 Never leaves your device</span>
+      <span class="badge">⚡ Direct to OpenAI</span>
+      <span class="badge">🛡️ Zero third-party servers</span>
+    </div>
+
+    <!-- STEPS -->
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text">Open your OpenAI API Keys page <span>Click the button below — it opens in a new tab</span></div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text">Create a new secret key &amp; copy it <span>Name it "Void AI" so you remember where it's used</span></div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text">Paste it below and save <span>You'll never have to do this again on this device</span></div>
+    </div>
+
+    <button class="open-oai-btn" id="open-oai-btn">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      Open OpenAI API Keys — platform.openai.com
+    </button>
+
+    <label class="field-label" for="key-input">Paste Your Secret Key</label>
+    <div class="field-wrap">
+      <input type="password" id="key-input" placeholder="sk-proj-…  or  sk-…" autocomplete="off" spellcheck="false" />
+      <button class="toggle-vis" id="toggle-vis" title="Show / hide key">
+        <svg id="eye-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+    <div id="key-status" class="key-status"></div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" id="key-cancel">Cancel</button>
+      <button class="btn-primary" id="key-save">🚀 Save &amp; Launch Void AI</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="file-input" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml" style="display:none" />
+
+<script>
+/* ── STARFIELD ─────────────────────────────────────────── */
+(function () {
+  const c = document.getElementById('stars-canvas'), ctx = c.getContext('2d');
+  let stars = [], W, H;
+  function resize() { W = c.width = innerWidth; H = c.height = innerHeight; init(); }
+  function init() {
+    stars = [];
+    const n = Math.floor(W * H / 2800);
+    for (let i = 0; i < n; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + .2, o: Math.random() * .7 + .15, f: Math.random() * Math.PI * 2, fs: Math.random() * .02 + .005 });
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    for (const s of stars) { s.f += s.fs; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fillStyle = `rgba(220,230,255,${s.o * (.6 + .4 * Math.sin(s.f))})`; ctx.fill(); }
+    requestAnimationFrame(draw);
+  }
+  addEventListener('resize', resize);
+  resize(); requestAnimationFrame(draw);
+})();
+
+/* ── STATE ─────────────────────────────────────────────── */
+let history = [], attachments = [], isThinking = false;
+const chatEl    = document.getElementById('chat');
+const welcomeEl = document.getElementById('welcome');
+const inputEl   = document.getElementById('user-input');
+const sendBtn   = document.getElementById('send-btn');
+const preview   = document.getElementById('attach-preview');
+const keyModal  = document.getElementById('key-modal');
+const keyInput  = document.getElementById('key-input');
+const modelSel  = document.getElementById('model-select');
+const statusEl  = document.getElementById('key-status');
+const toastEl   = document.getElementById('toast');
+
+/* ── KEY MANAGEMENT ─────────────────────────────────────── */
+const KEY_STORE = 'void_openai_key';
+const getKey    = () => localStorage.getItem(KEY_STORE) || '';
+const saveKey   = k  => localStorage.setItem(KEY_STORE, k.trim());
+
+function openKeyModal() {
+  keyInput.value = getKey();
+  validateKey(keyInput.value);
+  keyModal.style.display = 'flex';
+  setTimeout(() => keyInput.focus(), 120);
+}
+
+document.getElementById('key-btn').onclick   = openKeyModal;
+document.getElementById('key-cancel').onclick = () => keyModal.style.display = 'none';
+keyModal.addEventListener('click', e => { if (e.target === keyModal) keyModal.style.display = 'none'; });
+
+document.getElementById('open-oai-btn').onclick = () =>
+  window.open('https://platform.openai.com/api-keys', '_blank');
+
+/* Show/hide toggle */
+document.getElementById('toggle-vis').onclick = function () {
+  const isPass = keyInput.type === 'password';
+  keyInput.type = isPass ? 'text' : 'password';
+  document.getElementById('eye-svg').innerHTML = isPass
+    ? `<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`
+    : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+};
+
+/* Live key validation */
+function validateKey(val) {
+  if (!val) { statusEl.className = 'key-status'; statusEl.textContent = ''; return false; }
+  if (val.startsWith('sk-')) { statusEl.className = 'key-status ok'; statusEl.textContent = '✓ Looks like a valid OpenAI key'; return true; }
+  statusEl.className = 'key-status bad'; statusEl.textContent = '✗ OpenAI keys start with "sk-" — double-check your copy';
+  return false;
+}
+keyInput.addEventListener('input', () => validateKey(keyInput.value.trim()));
+
+document.getElementById('key-save').onclick = () => {
+  const val = keyInput.value.trim();
+  if (!val) { statusEl.className = 'key-status bad'; statusEl.textContent = '✗ Please paste your API key first'; return; }
+  if (!val.startsWith('sk-')) { validateKey(val); return; }
+  saveKey(val);
+  keyModal.style.display = 'none';
+  showToast('🔑 Key saved — you\'re all set! It lives only in this browser.');
+};
+
+/* ── TOAST ─────────────────────────────────────────────── */
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.style.opacity = '1';
+  toastEl.style.transform = 'translateX(-50%) translateY(0)';
+  clearTimeout(toastEl._t);
+  toastEl._t = setTimeout(() => { toastEl.style.opacity='0'; toastEl.style.transform='translateX(-50%) translateY(8px)'; }, 3200);
+}
+
+/* ── TEXTAREA ───────────────────────────────────────────── */
+inputEl.addEventListener('input', () => { inputEl.style.height = 'auto'; inputEl.style.height = Math.min(inputEl.scrollHeight, 200) + 'px'; });
+inputEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+function setPrompt(t) { inputEl.value = t; inputEl.dispatchEvent(new Event('input')); inputEl.focus(); }
+
+/* ── FILE ATTACH ────────────────────────────────────────── */
+document.getElementById('attach-btn').onclick = () => document.getElementById('file-input').click();
+document.getElementById('file-input').addEventListener('change', async function () {
+  for (const f of this.files) await readFile(f);
+  this.value = ''; renderPreviews();
+});
+
+async function readFile(f) {
+  if (f.type.startsWith('image/')) {
+    const data = await toB64(f);
+    attachments.push({ type: 'image', data, mimeType: f.type, name: f.name });
+  } else {
+    const text = await f.text().catch(() => '[Could not read file]');
+    attachments.push({ type: 'file', text, name: f.name });
+  }
+}
+
+function toB64(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
+}
+
+function renderPreviews() {
+  preview.innerHTML = '';
+  attachments.forEach((a, i) => {
+    const div = document.createElement('div'); div.className = 'attach-thumb';
+    if (a.type === 'image') { const img = document.createElement('img'); img.src = `data:${a.mimeType};base64,${a.data}`; div.appendChild(img); }
+    else { const lbl = document.createElement('div'); lbl.className = 'file-label'; lbl.textContent = '📄 ' + a.name; div.appendChild(lbl); }
+    const rm = document.createElement('button'); rm.className = 'remove-btn'; rm.innerHTML = '×';
+    rm.onclick = () => { attachments.splice(i, 1); renderPreviews(); }; div.appendChild(rm); preview.appendChild(div);
+  });
+}
+
+/* Drag & drop */
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => { e.preventDefault(); for (const f of e.dataTransfer.files) await readFile(f); renderPreviews(); });
+
+/* Paste image */
+document.addEventListener('paste', async e => {
+  for (const item of e.clipboardData.items) { if (item.type.startsWith('image/')) { const f = item.getAsFile(); if (f) { await readFile(f); renderPreviews(); } } }
+});
+
+/* ── CLEAR ──────────────────────────────────────────────── */
+document.getElementById('clear-btn').onclick = () => {
+  history = []; attachments = [];
+  chatEl.innerHTML = ''; chatEl.appendChild(welcomeEl);
+  welcomeEl.style.display = 'flex'; renderPreviews();
+};
+
+/* ── RENDER ─────────────────────────────────────────────── */
+function addMsg(role, text, imgSrcs = []) {
+  welcomeEl.style.display = 'none';
+  const wrap = document.createElement('div'); wrap.className = 'msg-wrap';
+  const lbl = document.createElement('div'); lbl.className = 'msg-label'; lbl.textContent = role === 'user' ? 'You' : 'Void AI'; wrap.appendChild(lbl);
+  const msg = document.createElement('div'); msg.className = 'msg ' + role;
+  msg.innerHTML = renderMarkdown(text);
+  imgSrcs.forEach(src => { const img = document.createElement('img'); img.src = src; msg.appendChild(img); });
+  wrap.appendChild(msg); chatEl.appendChild(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight; return msg;
+}
+
+function renderMarkdown(text) {
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/```(\w*)\n([\s\S]*?)```/g, (_, l, c) => `<pre><code>${c}</code></pre>`)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^#{1,3} (.+)$/gm, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+
+function showThinking() {
+  const wrap = document.createElement('div'); wrap.className = 'msg-wrap';
+  const lbl = document.createElement('div'); lbl.className = 'msg-label'; lbl.textContent = 'Void AI'; wrap.appendChild(lbl);
+  const t = document.createElement('div'); t.className = 'thinking';
+  t.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+  wrap.appendChild(t); chatEl.appendChild(wrap); chatEl.scrollTop = chatEl.scrollHeight; return wrap;
+}
+
+/* ── SEND ───────────────────────────────────────────────── */
+async function send() {
+  if (isThinking) return;
+  const text = inputEl.value.trim();
+  if (!text && attachments.length === 0) return;
+
+  const key = getKey();
+  if (!key) { openKeyModal(); return; }
+
+  isThinking = true; sendBtn.style.opacity = '.4';
+
+  const imgSrcs = attachments.filter(a => a.type === 'image').map(a => `data:${a.mimeType};base64,${a.data}`);
+  addMsg('user', text || '(see attached file)', imgSrcs);
+
+  /* Build OpenAI content */
+  const parts = [];
+  for (const a of attachments) {
+    if (a.type === 'image') parts.push({ type: 'image_url', image_url: { url: `data:${a.mimeType};base64,${a.data}`, detail: 'high' } });
+    else parts.push({ type: 'text', text: `[File attached: ${a.name}]\n\`\`\`\n${a.text}\n\`\`\`` });
+  }
+  if (text) parts.push({ type: 'text', text });
+
+  const msgContent = parts.length === 1 && parts[0].type === 'text' ? parts[0].text : parts;
+  history.push({ role: 'user', content: msgContent });
+
+  inputEl.value = ''; inputEl.style.height = 'auto';
+  attachments = []; renderPreviews();
+
+  const thinking = showThinking();
+
+  try {
+    const model = modelSel.value;
+    const isO1 = model.startsWith('o1');
+
+    const messages = isO1
+      ? history
+      : [{ role: 'system', content: 'You are Void AI — a highly capable, creative, and friendly AI assistant with a space-themed personality. Be genuinely helpful, clear, and thoughtful. You can handle text, images, code, and any files the user shares.' }, ...history];
+
+    const body = { model, messages };
+    if (!isO1) body.max_tokens = 4096;
+
+    const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+      body: JSON.stringify(body)
+    });
+
+    const data = await resp.json();
+    thinking.remove();
+
+    if (data.error) {
+      const m = data.error.message || 'Unknown error';
+      if (data.error.code === 'invalid_api_key' || m.includes('Incorrect API key') || m.includes('invalid_api_key')) {
+        addMsg('ai', `⚠️ **Invalid API key.** Click **API Key** in the top-right to update it.\n\n${m}`);
+      } else {
+        addMsg('ai', `⚠️ OpenAI Error: ${m}`);
+      }
+      history.pop();
+    } else {
+      const reply = data.choices?.[0]?.message?.content || '(empty response)';
+      addMsg('ai', reply);
+      history.push({ role: 'assistant', content: reply });
+    }
+  } catch (err) {
+    thinking.remove();
+    addMsg('ai', `⚠️ Network error: ${err.message}\n\nCheck your internet connection or verify your API key is correct.`);
+    history.pop();
+  }
+
+  isThinking = false; sendBtn.style.opacity = '1'; inputEl.focus();
+}
+
+sendBtn.onclick = send;
+
+/* ── INIT ───────────────────────────────────────────────── */
+if (!getKey()) setTimeout(openKeyModal, 700);
+else inputEl.focus();
+</script>
+</body>
+</html>
